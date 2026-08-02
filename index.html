@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Haushaltsrechner</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="container">
+    <h1>Haushaltsrechner</h1>
+
+    <div class="spalten">
+      <!-- EINNAHMEN -->
+      <section class="box einnahmen-box">
+        <h2>Einnahmen</h2>
+        <div id="einnahmen-felder"></div>
+        <div class="summe-zeile">
+          <span>Summe Einnahmen:</span>
+          <strong id="summe-einnahmen">0,00 €</strong>
+        </div>
+      </section>
+
+      <!-- AUSGABEN -->
+      <section class="box ausgaben-box">
+        <h2>Ausgaben</h2>
+        <div id="ausgaben-felder"></div>
+        <div class="summe-zeile">
+          <span>Summe Ausgaben:</span>
+          <strong id="summe-ausgaben">0,00 €</strong>
+        </div>
+      </section>
+    </div>
+
+    <!-- ERGEBNIS -->
+    <section class="box ergebnis-box">
+      <h2>Ergebnis</h2>
+      <div class="summe-zeile gross">
+        <span>Verbleibender Betrag:</span>
+        <strong id="saldo">0,00 €</strong>
+      </div>
+    </section>
+
+    <!-- BUTTONS -->
+    <div class="button-leiste">
+      <button id="btn-pdf" class="btn btn-pdf">📄 Als PDF exportieren</button>
+      <button id="btn-reset" class="btn btn-reset">🗑️ Alles zurücksetzen</button>
+      <span id="speicher-hinweis" class="speicher-hinweis"></span>
+    </div>
+  </div>
+
+  <!-- jsPDF für den PDF-Export -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <!-- Reihenfolge wichtig: erst Konfig, dann Logik -->
+  <script src="config.js"></script>
+  <script>
+    const STORAGE_KEY = "haushaltsrechner_werte";
+
+    // Hilfsfunktion: Zahl als Euro-Betrag formatieren
+    function formatEuro(wert) {
+      return wert.toLocaleString("de-DE", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      }) + " €";
+    }
+
+    // Erzeugt für jedes Feld eine Eingabezeile
+    function erstelleFelder(felder, containerId) {
+      const container = document.getElementById(containerId);
+      felder.forEach(feld => {
+        const zeile = document.createElement("div");
+        zeile.className = "feld-zeile";
+
+        const label = document.createElement("label");
+        label.setAttribute("for", feld.id);
+        label.textContent = feld.label;
+
+        const input = document.createElement("input");
+        input.type = "number";
+        input.id = feld.id;
+        input.step = "0.01";
+        input.min = "0";
+        input.placeholder = "0,00";
+        input.addEventListener("input", () => {
+          berechne();
+          speichern();
+        });
+
+        zeile.appendChild(label);
+        zeile.appendChild(input);
+        container.appendChild(zeile);
+      });
+    }
+
+    // Summiert alle Werte einer Feldergruppe
+    function summiere(felder) {
+      let summe = 0;
+      felder.forEach(feld => {
+        const wert = parseFloat(document.getElementById(feld.id).value);
+        if (!isNaN(wert)) summe += wert;
+      });
+      return summe;
+    }
+
+    // Berechnung und Anzeige aktualisieren
+    function berechne() {
+      const summeEinnahmen = summiere(EINNAHMEN);
+      const summeAusgaben = summiere(AUSGABEN);
+      const saldo = summeEinnahmen - summeAusgaben;
+
+      document.getElementById("summe-einnahmen").textContent = formatEuro(summeEinnahmen);
+      document.getElementById("summe-ausgaben").textContent = formatEuro(summeAusgaben);
+
+      const saldoEl = document.getElementById("saldo");
+      saldoEl.textContent = formatEuro(saldo);
+      saldoEl.classList.toggle("negativ", saldo < 0);
+      saldoEl.classList.toggle("positiv", saldo >= 0);
+    }
+
+    // ===== SPEICHERN im localStorage =====
+    function speichern() {
+      const daten = {};
+      [...EINNAHMEN, ...AUSGABEN].forEach(feld => {
+        daten[feld.id] = document.getElementById(feld.id).value;
+      });
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(daten));
+
+      const hinweis = document.getElementById("speicher-hinweis");
+      hinweis.textContent = "✓ Automatisch gespeichert";
+      clearTimeout(window._hinweisTimer);
+      window._hinweisTimer = setTimeout(() => hinweis.textContent = "", 2000);
+    }
+
+    // ===== LADEN aus dem localStorage =====
+    function laden() {
+      const gespeichert = localStorage.getItem(STORAGE_KEY);
+      if (!gespeichert) return;
+      try {
+        const daten = JSON.parse(gespeichert);
+        [...EINNAHMEN, ...AUSGABEN].forEach(feld => {
+          if (daten[feld.id] !== undefined) {
+            document.getElementById(feld.id).value = daten[feld.id];
+          }
+        });
+      } catch (e) {
+        console.warn("Gespeicherte Daten konnten nicht gelesen werden.", e);
+      }
+    }
+
+    // ===== ZURÜCKSETZEN =====
+    function zuruecksetzen() {
+      if (!confirm("Wirklich alle Eingaben löschen?")) return;
+      [...EINNAHMEN, ...AUSGABEN].forEach(feld => {
+        document.getElementById(feld.id).value = "";
+      });
+      localStorage.removeItem(STORAGE_KEY);
+      berechne();
+    }
+
+    // ===== PDF-EXPORT =====
+    function exportierePDF() {
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF();
+
+      const datum = new Date().toLocaleDateString("de-DE", {
+        day: "2-digit", month: "2-digit", year: "numeric"
+      });
+
+      let y = 20;
+
+      // Titel
+      doc.setFontSize(18);
+      doc.text("Haushaltsrechnung", 14, y);
+      doc.setFontSize(10);
+      doc.setTextColor(120);
+      doc.text("Erstellt am: " + datum, 14, y + 7);
+      doc.setTextColor(0);
+      y += 20;
+
+      // Einnahmen
+      doc.setFontSize(13);
+      doc.text("Einnahmen", 14, y);
+      y += 8;
+      doc.setFontSize(11);
+      EINNAHMEN.forEach(feld => {
+        const wert = parseFloat(document.getElementById(feld.id).value) || 0;
+        doc.text(feld.label, 16, y);
+        doc.text(formatEuro(wert), 190, y, { align: "right" });
+        y += 7;
+      });
+      doc.setFont(undefined, "bold");
+      doc.text("Summe Einnahmen", 16, y);
+      doc.text(formatEuro(summiere(EINNAHMEN)), 190, y, { align: "right" });
+      doc.setFont(undefined, "normal");
+      y += 14;
+
+      // Ausgaben
+      doc.setFontSize(13);
+      doc.text("Ausgaben", 14, y);
+      y += 8;
+      doc.setFontSize(11);
+      AUSGABEN.forEach(feld => {
+        // ggf. neue Seite beginnen
+        if (y > 270) { doc.addPage(); y = 20; }
+        const wert = parseFloat(document.getElementById(feld.id).value) || 0;
+        doc.text(feld.label, 16, y);
+        doc.text(formatEuro(wert), 190, y, { align: "right" });
+        y += 7;
+      });
+      doc.setFont(undefined, "bold");
+      doc.text("Summe Ausgaben", 16, y);
+      doc.text(formatEuro(summiere(AUSGABEN)), 190, y, { align: "right" });
+      doc.setFont(undefined, "normal");
+      y += 16;
+
+      // Ergebnis
+      const saldo = summiere(EINNAHMEN) - summiere(AUSGABEN);
+      doc.setDrawColor(180);
+      doc.line(14, y - 8, 196, y - 8);
+      doc.setFontSize(14);
+      doc.setFont(undefined, "bold");
+      if (saldo < 0) doc.setTextColor(220, 50, 50);
+      else doc.setTextColor(30, 160, 80);
+      doc.text("Verbleibender Betrag", 16, y);
+      doc.text(formatEuro(saldo), 190, y, { align: "right" });
+
+      doc.save("Haushaltsrechnung_" + datum.replace(/\./g, "-") + ".pdf");
+    }
+
+    // ===== INITIALISIERUNG =====
+    erstelleFelder(EINNAHMEN, "einnahmen-felder");
+    erstelleFelder(AUSGABEN, "ausgaben-felder");
+    laden();
+    berechne();
+
+    document.getElementById("btn-pdf").addEventListener("click", exportierePDF);
+    document.getElementById("btn-reset").addEventListener("click", zuruecksetzen);
+  </script>
+</body>
+</html>
