@@ -118,7 +118,7 @@ function exportierePDF() {
   doc.setFont(undefined, "normal");
   y += 16;
 
-  // ===== 2) DIAGRAMME =====
+  // 2) DIAGRAMME 
   const ausDaten = sammleAusgabenDaten();
   const einDaten = sammleEinnahmenDaten();
 

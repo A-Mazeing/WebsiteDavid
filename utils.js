@@ -1,6 +1,7 @@
 const STORAGE_KEY = "haushaltsrechner_werte";
-let ausgabenChart = null;   // hält das Live-Chart-Objekt
-
+let ausgabenChart = null;
+let einnahmenChart = null;
+let vergleichChart = null;
 function formatEuro(wert) {
   return wert.toLocaleString("de-DE", {
     minimumFractionDigits: 2,
