@@ -130,3 +130,71 @@ h1 {
   font-size: 0.9rem;
   font-weight: 600;
 }
+.feld-gruppe {
+  border: 1px solid #eee;
+  border-radius: 8px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  background: #fafafa;
+}
+
+.gruppe-titel {
+  display: flex;
+  justify-content: space-between;
+  font-weight: 600;
+  margin-bottom: 8px;
+  color: #e74c3c;
+}
+
+.unter-zeile {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 6px 0 6px 6px;
+  min-height: 34px;
+}
+
+.unter-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  cursor: pointer;
+}
+
+.unter-check input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  cursor: pointer;
+}
+
+.unter-input {
+  width: 130px;
+  padding: 6px 8px;
+  border: 1px solid #ccc;
+  border-radius: 6px;
+  text-align: right;
+  font-size: 0.95rem;
+}
+
+.unter-input:focus {
+  outline: none;
+  border-color: #3498db;
+}
+
+.unter-input.versteckt {
+  visibility: hidden;
+}
+
+.diagramm-wrapper {
+  position: relative;
+  height: 320px;
+  margin: 0 auto;
+}
+
+.diagramm-leer {
+  text-align: center;
+  color: #999;
+  padding: 30px 0;
+  font-style: italic;
+}
